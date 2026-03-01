@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <title>Smart Mahudhurio Pro</title>
+
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1e40af">
+
+    <link rel="manifest" href='data:application/manifest+json,{"name":"Smart Mahudhurio","short_name":"Mahudhurio","start_url":".","display":"standalone","background_color":"#ffffff","theme_color":"#1e40af","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/3589/3589030.png","sizes":"512x512","type":"image/png"}]}'>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-user-select: none; }
+        .active-nav { color: #2563eb; border-top: 3px solid #2563eb; }
+        .student-card { transition: all 0.2s ease; }
+        .present-bg { background-color: #f0fdf4; border-left: 6px solid #16a34a; }
+        .absent-bg { background-color: #fef2f2; border-left: 6px solid #dc2626; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            const swCode = `self.addEventListener('fetch', function(event) {});`;
+            const blob = new Blob([swCode], {type: 'text/javascript'});
+            const swUrl = URL.createObjectURL(blob);
+            navigator.serviceWorker.register(swUrl);
+        }
+    </script>
+
+    <section id="login-screen" class="fixed inset-0 z-[100] bg-blue-800 flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] p-8 shadow-2xl text-center">
+            <div class="w-20 h-20 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                <i data-lucide="shield-check" class="w-10 h-10 text-blue-600"></i>
+            </div>
+            <h2 id="login-title" class="text-2xl font-bold text-slate-800">Karibu Mwalimu</h2>
+            <p id="login-desc" class="text-slate-500 mt-2 mb-8">Weka PIN yako ya siri</p>
+            <input type="password" id="pin-input" maxlength="4" inputmode="numeric" 
+                class="w-full text-center text-3xl tracking-[1em] font-bold border-b-4 border-blue-200 focus:border-blue-600 outline-none pb-2 mb-8">
+            <button onclick="checkPin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-bold text-lg transition-transform active:scale-95">
+                Ingia Sasa
+            </button>
+        </div>
+    </section>
+
+    <header class="bg-blue-700 text-white p-6 rounded-b-[2rem] shadow-lg sticky top-0 z-40">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 id="view-title" class="text-xl font-bold">Mwanzo</h1>
+                <p class="text-blue-100 text-xs opacity-75">Kinzudi Secondary School</p>
+            </div>
+            <button onclick="location.reload()" class="p-2 bg-blue-600 rounded-xl"><i data-lucide="refresh-cw" class="w-5 h-5"></i></button>
+        </div>
+    </header>
+
+    <main class="p-4 pb-32 max-w-md mx-auto">
+        
+        <section id="view-home" class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <p class="text-slate-400 text-[10px] font-bold uppercase">Jumla ya Wanafunzi</p>
+                    <h3 id="stat-total" class="text-3xl font-bold text-blue-600">0</h3>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <p class="text-slate-400 text-[10px] font-bold uppercase">Leo Wapo</p>
+                    <h3 id="stat-present" class="text-3xl font-bold text-green-600">0</h3>
+                </div>
+            </div>
+            
+            <div onclick="switchTab('attendance')" class="bg-gradient-to-br from-blue-600 to-blue-700 p-6 rounded-3xl text-white shadow-xl cursor-pointer active:scale-95 transition-all">
+                <h4 class="font-bold text-lg">Chukua Mahudhurio</h4>
+                <p class="text-sm opacity-80">Gusa hapa kuanza kurekodi mahudhurio ya leo.</p>
+                <i data-lucide="arrow-right-circle" class="mt-4 w-8 h-8 opacity-50"></i>
+            </div>
+        </section>
+
+        <section id="view-attendance" class="hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl shadow-sm space-y-3">
+                <div class="flex gap-2">
+                    <select id="sel-class" onchange="loadAttendanceList()" class="flex-1 bg-slate-50 border-none rounded-xl p-3 text-sm font-semibold">
+                        <option value="Kidato 1-A">Kidato 1 A</option>
+                        <option value="Kidato 2-A">Kidato 2 A</option>
+                        <option value="Kidato 3-A">Kidato 3 A</option>
+                        <option value="Kidato 4-A">Kidato 4 A</option>
+                    </select>
+                    <input type="date" id="sel-date" onchange="loadAttendanceList()" class="bg-slate-50 border-none rounded-xl p-3 text-sm">
+                </div>
+                <div class="relative">
+                    <i data-lucide="search" class="absolute left-3 top-3 w-4 h-4 text-slate-400"></i>
+                    <input type="text" placeholder="Tafuta jina..." oninput="filterList(this.value)" class="w-full bg-slate-50 pl-10 pr-4 py-3 rounded-xl text-sm outline-none">
+                </div>
+            </div>
+
+            <div id="list-container" class="space-y-2">
+                </div>
+
+            <button onclick="saveAttendance()" class="fixed bottom-24 left-6 right-6 max-w-md mx-auto bg-green-600 text-white py-4 rounded-2xl font-bold shadow-2xl flex items-center justify-center gap-2 active:scale-95 transition-all">
+                <i data-lucide="check-circle" class="w-5 h-5"></i> Hifadhi Mahudhurio ya Leo
+            </button>
+        </section>
+
+        <section id="view-setup" class="hidden space-y-4">
+            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                <h3 class="font-bold mb-4">Ingiza Orodha ya Majina</h3>
+                <select id="setup-class" class="w-full bg-slate-50 p-3 rounded-xl mb-4 font-semibold outline-none">
+                    <option value="Kidato 1-A">Kidato 1 A</option>
+                    <option value="Kidato 2-A">Kidato 2 A</option>
+                    <option value="Kidato 3-A">Kidato 3 A</option>
+                    <option value="Kidato 4-A">Kidato 4 A</option>
+                </select>
+                <textarea id="setup-names" rows="10" class="w-full bg-slate-50 p-4 rounded-2xl text-sm mb-4 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Paste majina hapa (Jina moja kwa kila mstari)..."></textarea>
+                <button onclick="saveStudentList()" class="w-full bg-blue-600 text-white py-4 rounded-2xl font-bold">Hifadhi Orodha</button>
+            </div>
+        </section>
+
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-slate-200 px-8 py-4 flex justify-between items-center z-50">
+        <button onclick="switchTab('home')" class="nav-btn flex flex-col items-center gap-1 active-nav" id="nav-home">
+            <i data-lucide="layout-grid" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">HOME</span>
+        </button>
+        <button onclick="switchTab('attendance')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" id="nav-attendance">
+            <i data-lucide="user-check" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">ATTENDANCE</span>
+        </button>
+        <button onclick="switchTab('setup')" class="nav-btn flex flex-col items-center gap-1 text-slate-400" id="nav-setup">
+            <i data-lucide="users" class="w-6 h-6"></i>
+            <span class="text-[10px] font-bold">STUDENTS</span>
+        </button>
+    </nav>
+
+    <script>
+        // Init
+        lucide.createIcons();
+        let db_students = JSON.parse(localStorage.getItem('app_students')) || {};
+        let db_attendance = JSON.parse(localStorage.getItem('app_attendance')) || {};
+        let userPin = localStorage.getItem('app_pin');
+
+        document.getElementById('sel-date').valueAsDate = new Date();
+
+        // Security
+        function checkPin() {
+            const input = document.getElementById('pin-input').value;
+            if(!userPin) {
+                localStorage.setItem('app_pin', input);
+                loginSuccess();
+            } else if(input === userPin) {
+                loginSuccess();
+            } else {
+                alert("PIN siyo sahihi!");
+                document.getElementById('pin-input').value = "";
+            }
+        }
+
+        function loginSuccess() {
+            document.getElementById('login-screen').classList.add('hidden');
+            updateStats();
+        }
+
+        // Navigation
+        function switchTab(tabId) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('view-' + tabId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active-nav', 'text-blue-600', 'text-slate-400'));
+            document.getElementById('nav-' + tabId).classList.add('active-nav');
+            
+            document.getElementById('view-title').textContent = tabId.toUpperCase();
+            if(tabId === 'attendance') loadAttendanceList();
+            if(tabId === 'home') updateStats();
+            lucide.createIcons();
+        }
+
+        // Setup Logic
+        function saveStudentList() {
+            const className = document.getElementById('setup-class').value;
+            const names = document.getElementById('setup-names').value.split('\n').map(n => n.trim()).filter(n => n !== "");
+            db_students[className] = names;
+            localStorage.setItem('app_students', JSON.stringify(db_students));
+            alert("Orodha imehifadhiwa!");
+        }
+
+        // Attendance Logic
+        function loadAttendanceList() {
+            const container = document.getElementById('list-container');
+            const className = document.getElementById('sel-class').value;
+            const date = document.getElementById('sel-date').value;
+            const students = db_students[className] || [];
+
+            if(students.length === 0) {
+                container.innerHTML = "<p class='text-center p-10 text-slate-400'>Hakuna wanafunzi waliopatikana. Nenda kwenye 'STUDENTS' kuwasajili.</p>";
+                return;
+            }
+
+            let html = "";
+            students.forEach(name => {
+                const status = (db_attendance[className] && db_attendance[className][date] && db_attendance[className][date][name]) !== false;
+                const cardClass = status ? 'present-bg' : 'absent-bg';
+                
+                html += `
+                    <div class="student-card ${cardClass} bg-white p-4 rounded-2xl flex justify-between items-center shadow-sm" data-name="${name.toLowerCase()}">
+                        <span class="font-bold text-slate-700">${name}</span>
+                        <button onclick="toggleStatus('${className}', '${date}', '${name}')" class="px-4 py-2 rounded-xl font-bold text-xs ${status ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}">
+                            ${status ? 'YUPO' : 'HAYUPO'}
+                        </button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function toggleStatus(cls, date, name) {
+            if(!db_attendance[cls]) db_attendance[cls] = {};
+            if(!db_attendance[cls][date]) db_attendance[cls][date] = {};
+            
+            // Toggle
+            const current = db_attendance[cls][date][name] !== false;
+            db_attendance[cls][date][name] = !current;
+            
+            loadAttendanceList();
+        }
+
+        function saveAttendance() {
+            localStorage.setItem('app_attendance', JSON.stringify(db_attendance));
+            alert("Mahudhurio yamehifadhiwa vizuri!");
+            updateStats();
+        }
+
+        function filterList(query) {
+            const q = query.toLowerCase();
+            document.querySelectorAll('.student-card').forEach(card => {
+                card.style.display = card.dataset.name.includes(q) ? 'flex' : 'none';
+            });
+        }
+
+        function updateStats() {
+            let total = 0;
+            Object.values(db_students).forEach(arr => total += arr.length);
+            document.getElementById('stat-total').textContent = total;
+
+            const date = document.getElementById('sel-date').value;
+            let present = 0;
+            Object.keys(db_attendance).forEach(cls => {
+                if(db_attendance[cls][date]) {
+                    Object.values(db_attendance[cls][date]).forEach(v => { if(v !== false) present++; });
+                }
+            });
+            document.getElementById('stat-present').textContent = present;
+        }
+    </script>
+</body>
+</html>
